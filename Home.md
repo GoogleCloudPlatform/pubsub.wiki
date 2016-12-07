@@ -1,5 +1,3 @@
-# Cloud Pub/Sub Load Test Framework
-
 ## Introduction
 The goal of the framework is to create and extensible platform that can be used to compare different client implementations for Cloud Pub/Sub against each other and other messaging services such as Kafka. This includes different language implementations as well as different APIs, therefore the flexibility and extensibility of the framework is critical.
 
