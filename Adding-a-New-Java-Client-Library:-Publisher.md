@@ -101,7 +101,7 @@ In the `run` method of Driver, you will need to add a clause near the others to 
 ```java
 if (cpsGcloudJavaPublisherCount > 0) {
   clientParamsMap.put(
-      new ClientParams(ClientType.CPS_Gcloud_JAVA_PUBLISHER, null), cpsGcloudJavaPublisherCount);
+      new ClientParams(ClientType.CPS_GCLOUD_JAVA_PUBLISHER, null), cpsGcloudJavaPublisherCount);
 }
 ```
 
