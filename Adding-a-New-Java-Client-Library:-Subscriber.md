@@ -89,6 +89,6 @@ if (cpsGcloudJavaSubscriberCount > 0) {
 }
 ```
 
-You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add cases for it in `isPublisher` and `isCpsPublisher` appropriately. You will also need to add a case to `getSubscriberType` that returns the type of the subscriber you would like to receive messages that your task publishes.
+You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add it as the result to a case of `getSubscriberType` so that you can subscribe to messages from a publisher task.
 
-Last you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsPublisherCount` or `kafkaPublisherCount` accordingly.
+Last you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsSubscriberCount` or `kafkaSubscriberCount` accordingly.
