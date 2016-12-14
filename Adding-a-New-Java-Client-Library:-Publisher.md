@@ -92,3 +92,19 @@ Do not throw an exception if it can possibly be recovered from, instead report i
   }
 }
 ```
+
+## Adding the Task to the Framework
+
+There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count`.
+
+In the `run` method of Driver, you will need to add a clause near the others to add your type to the Map, something like below except with `Gcloud` replaced with the name of your client library:
+```java
+if (cpsGcloudJavaPublisherCount > 0) {
+  clientParamsMap.put(
+      new ClientParams(ClientType.CPS_Gcloud_JAVA_PUBLISHER, null), cpsGcloudJavaPublisherCount);
+}
+```
+
+You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add cases for it in `isPublisher` and `isCpsPublisher` appropriately. You will also need to add a case to `getSubscriberType` that returns the type of the subscriber you would like to receive messages that your task publishes.
+
+Last you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsPublisherCount` or `kafkaPublisherCount` accordingly.
