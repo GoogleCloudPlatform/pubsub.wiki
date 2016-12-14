@@ -111,4 +111,8 @@ Last you will need to add it to the spreadsheet output in [SheetsService](https:
 
 ## Adding a Startup Script
 
-You must also create a startup script. You can copy from [here](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/resources/gce/cps-experimental-java-publisher_startup_script.sh) and only need to change the name of the file from 'experimental' to your client library name, and also change the last line from `java -Xmx5000M -cp ${TMP}/driver.jar com.google.pubsub.clients.experimental.CPSPublisherTask` to use your client library class.
+You must also create a startup script. You can copy from [here](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/resources/gce/cps-experimental-java-publisher_startup_script.sh) and only need to change the name of the file from 'experimental' to your client library name, and also change the last line from
+```bash
+java -Xmx5000M -cp ${TMP}/driver.jar com.google.pubsub.clients.experimental.CPSPublisherTask
+```
+to use your client library class.
