@@ -12,7 +12,7 @@ The class must extend from Task.
   private CPSPublisherTask(StartRequest request) {
     super(request, "gcloud", MetricsHandler.MetricName.PUBLISH_ACK_LATENCY);
 ```
-The constructor should take the start request, pass it to Task, and use any other information to initialize.
+The constructor should take the start request, pass it to Task, setting publish ack latency as the metric to report, and use any other information to initialize. Replace "gcloud" with the name of your client library.
 ```java
     this.pubSub = PubSubOptions.builder()
         .projectId(request.getProject())
