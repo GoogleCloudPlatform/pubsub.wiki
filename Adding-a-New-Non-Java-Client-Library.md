@@ -25,3 +25,21 @@ if (cpsGcloudJavaPublisherCount > 0) {
 You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add cases for it in `isPublisher` and `isCpsPublisher` appropriately. You will also need to add a case to `getSubscriberType` that returns the type of the subscriber you would like to receive messages that your task publishes, or add it as a result to a publisher so you can subscribe to messages.
 
 Last you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsPublisherCount`, `cpsSubscriberCount`, `kafkaPublisherCount`, or `kafkaSubscriberCount` accordingly.
+
+## Adding a Startup Script
+
+You must also create a startup script. You can see an example [here](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/resources/gce/cps-gcloud-python-publisher_startup_script.sh). Mainly you will need to install and prerequisites and your client library worker, and start it before starting the Driver.
+
+## Packaging it in [run.py](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/run.py)
+
+You must also add a clause in the main method that zips non-Java files so they can be installed in GCE. An example change is below:
+```bash
+  if not os.path.isfile('./target/classes/gce/cps.zip'):
+    subprocess.call([
+        'zip', './target/classes/gce/cps.zip',
+        './python_src/clients/cps_publisher_task.py',
+        './python_src/clients/loadtest_pb2.py',
+        './python_src/clients/requirements.txt'
+        './<my_client_library>/some/file.cc'
+    ])
+```
