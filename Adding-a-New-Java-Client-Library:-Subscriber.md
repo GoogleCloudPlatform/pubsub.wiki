@@ -1,40 +1,33 @@
 ## Writing a new Task
 
-Each client library should get its own directory under [java/com/google/pubsub/clients/](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/). If adding a new client library for Cloud Pub/Sub, it should be named CPSPublisherTask, and KafkaPublisherTask for a Kafka client library.
+Each client library should get its own directory under [java/com/google/pubsub/clients/](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/). If adding a new client library for Cloud Pub/Sub, it should be named CPSSubscriberTask, and KafkaSubscriberTask for a Kafka client library.
 
-Let us then look through an simplified and annotated version of [com.google.pubsub.clients.gcloud.CPSPublisherTask](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/gcloud/CPSPublisherTask.java):
+Let us then look through an simplified and annotated version of [com.google.pubsub.clients.gcloud.CPSSubscriberTask](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/gcloud/CPSSubscriberTask.java):
 
 ```java
-class CPSPublisherTask extends Task {
+class CPSSubscriberTask extends Task {
 ```
 The class must extend from Task.
 ```java
-  private CPSPublisherTask(StartRequest request) {
-    super(request, "gcloud", MetricsHandler.MetricName.PUBLISH_ACK_LATENCY);
+  private CPSSubscriberTask(StartRequest request) {
+    super(request, "gcloud", MetricsHandler.MetricName.END_TO_END_LATENCY);
 ```
-The constructor should take the start request, pass it to Task, and use any other information to initialize.
+The constructor should take the start request, pass it to Task, setting end to end latency as the metric to report, and use any other information to initialize. Replace "gcloud" with the name of your client library.
 ```java
     this.pubSub = PubSubOptions.builder()
         .projectId(request.getProject())
         .build().service();
     this.topic = Preconditions.checkNotNull(request.getTopic());
-    this.payload = LoadTestRunner.createMessage(request.getMessageSize());
-    this.batchSize = request.getPublishBatchSize();
+    this.subscription = Preconditions.checkNotNull(request.getPubsubOptions().getSubscription());
+    this.batchSize = request.getPubsubOptions().getMaxMessagesPerPull();
+}
 ```
 We now initialize the client library and store some state for later use.
-```java
-    this.id = (new Random()).nextInt();
-  }
-```
-We must create a random id for use in deduplication and completeness checking.
-There is no restriction on this id other than two clients must not share the
-same one, so using a random id is sufficient since we do not expect to have more
-than O(10s) of clients.
 ```java
   public static void main(String[] args) throws Exception {
     LoadTestRunner.Options options = new LoadTestRunner.Options();
     new JCommander(options, args);
-    LoadTestRunner.run(options, CPSPublisherTask::new);
+    LoadTestRunner.run(options, CPSSubscriberTask::new);
   }
 ```
 Every new client library task must have a main function like this.
@@ -42,66 +35,57 @@ Every new client library task must have a main function like this.
   @Override
   public ListenableFuture<RunResult> doRun() {
 ```
-This is the core of any task. doRun should publish batchSize messages, and report the latency it took to do so.
+This is the core of any task. doRun should pull maxMessagesPerPull messages, and report the end to end latency for each message.
+```java
+ RunResult result = new RunResult();
+```
+This will store the results from our Pull.
 ```java
     try {
-      List<Message> messages = new ArrayList<>(batchSize);
+      List<String> ackIds = new ArrayList<>();
+      pubSub.pull(subscription, batchSize).forEachRemaining((response) -> {
 ```
-We construct the list of messages.
+Create a list to store ackIds and start the operation. If the operation extends from ListenableFuture, use Futures.addCallback to not stall a thread, but otherwise just operate synchronously.
 ```java
-      String sendTime = String.valueOf(System.currentTimeMillis());
+        ackIds.add(response.ackId());
 ```
-All published messages should have the same sendTime
+Store the ack ids.
 ```java
-      for (int i = 0; i < batchSize; i++) {
-        messages.add(
-            Message.builder(payload)
+        result.addMessageLatency(
+          Integer.parseInt(response.attributes().get("clientId")),
+          Integer.parseInt(response.attributes().get("sequenceNumber")),
+          System.currentTimeMillis() - Long.parseLong(response.attributes().get("sendTime")));
 ```
-Contsruct batchSize messages.
+Report the id of the publisher and the sequence number of the message, which were stored as attributes by the publisher, and the end to end latency calculated from now to when the message was sent, which was also saved as an attribute by the publisher.
 ```java
-                .addAttribute("sendTime", sendTime)
-```
-We set the sendTime for proper end to end latency reporting
-```java
-                .addAttribute("clientId", id.toString())
-```
-We set the clientId
-```java
-                .addAttribute("sequenceNumber", Integer.toString(sequenceNumber.getAndIncrement()))
-```
-The sequence number must atomically increase, and the first message must start at 0.
-```java
-                .build());
+      });
+      if (!ackIds.isEmpty()) {
+        pubSub.ack(subscription, ackIds);
       }
-      pubSub.publish(topic, messages);
 ```
-Publish the messages.
+Acknowledge any messages you received.
 ```java
-      return Futures.immediateFuture(RunResult.fromBatchSize(batchSize));
+      return Futures.immediateFuture(result);
 ```
-Return a listenable future. If this client library returned futures,
-we could use Futures.transform to do this, but for a simple library
-like this we can return an immediate future.
+Return the result. If possible to use ListenableFuture, you can use Futures.transform or Futures.addCallback, but otherwise return an ImmediateFuture.
 ```java
     } catch (PubSubException e) {
+      log.error("Error pulling or acknowledging messages.", e);
       return Futures.immediateFailedFuture(e);
-```
-Do not throw an exception if it can possibly be recovered from, instead report it to the Task.
-```java
     }
   }
-}
 ```
+Any retry-able exceptions should not throw, but should instead signal to the Task they were unsuccessful by returning a failed future.
 
 ## Adding the Task to the Framework
 
-There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count`.
+There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_subscriber_count`.
 
 In the `run` method of Driver, you will need to add a clause near the others to add your type to the Map, something like below except with `Gcloud` replaced with the name of your client library:
 ```java
-if (cpsGcloudJavaPublisherCount > 0) {
+if (cpsGcloudJavaSubscriberCount > 0) {
   clientParamsMap.put(
-      new ClientParams(ClientType.CPS_Gcloud_JAVA_PUBLISHER, null), cpsGcloudJavaPublisherCount);
+      new ClientParams(ClientType.CPS_GCLOUD_JAVA_SUBSCRIBER, null), cpsGcloudJavaSubscriberCount);
 }
 ```
 
