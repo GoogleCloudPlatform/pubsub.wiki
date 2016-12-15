@@ -1,4 +1,15 @@
+There are four main steps here:
+
+1. Add your client library to pom.xml
+1. Write a Task that exercises the publish path.
+1. Add the Task to the main Framework
+1. Write a startup script to run your Task on GCE
+
+We will assume that you have taken care of the first step, and cover the three remaining steps in detail below.
+
 ## Writing a new Task
+
+The main goal of writing your Task is to execute a single Publish operation. We will next describe where to place your client, and walk you through a preexisting Task so that you can see all of the design choices we made, but the basic idea is to extend the Task class, and implement the doRun method to time a single Publish call using your client library.
 
 Each client library should get its own directory under [java/com/google/pubsub/clients/](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/). If adding a new client library for Cloud Pub/Sub, it should be named CPSPublisherTask, and KafkaPublisherTask for a Kafka client library.
 
@@ -95,7 +106,7 @@ Do not throw an exception if it can possibly be recovered from, instead report i
 
 ## Adding the Task to the Framework
 
-There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count`.
+The next step is to add your Task to the framework, so that it can be run using command line flags like the other tasks. There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count`.
 
 In the `run` method of Driver, you will need to add a clause near the others to add your type to the Map, something like below except with `Gcloud` replaced with the name of your client library:
 ```java
