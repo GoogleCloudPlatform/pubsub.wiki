@@ -1,0 +1,3 @@
+Each running of the load test framework will output a CSV file named 'output.csv' in your current directory and graphs saved as PNG files that show the latencies of the publishers and subscribers over different percentiles. All information in the graphs is present in the CSV file so that you can process it however you like.
+
+The graphs do give a good overview to the results, and generally demonstrate what is important about the test you have run. When running a latency test, they will show the latency for publish to acknowledge, and end to end, for each client library at each percentile, and when running a throughput test, will show the throughput each client library was able to achieve for each size of GCE instance.
