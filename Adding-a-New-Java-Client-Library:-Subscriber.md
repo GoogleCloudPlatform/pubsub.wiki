@@ -1,4 +1,15 @@
+There are four main steps here:
+
+1. Add your client library to pom.xml
+1. Write a Task that exercises the subscribe path.
+1. Add the Task to the main Framework
+1. Write a startup script to run your Task on GCE
+
+We will assume that you have taken care of the first step, and cover the three remaining steps in detail below.
+
 ## Writing a new Task
+
+The main goal of writing your Task is to execute a single Pull operation or to continuously subscribe to messages, depending on how your client library works. We will next describe where to place your client, and walk you through a preexisting Task so that you can see all of the design choices we made, but the basic idea is to extend the Task class, and implement the doRun method to either start subscribing or execute a single Pull call using your client library, and record the message received and end to end latencies for processing.
 
 Each client library should get its own directory under [java/com/google/pubsub/clients/](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/). If adding a new client library for Cloud Pub/Sub, it should be named CPSSubscriberTask, and KafkaSubscriberTask for a Kafka client library.
 
