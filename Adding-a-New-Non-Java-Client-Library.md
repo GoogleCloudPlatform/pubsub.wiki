@@ -1,8 +1,17 @@
+There are four main steps here:
+
+1. Write a Task that exercises the publish/subscribe path
+1. Add the Task to the main Framework
+1. Write a startup script to run your Task on GCE
+1. Add your Task to be packaged in run.py
+
+We will assume that you have taken care of the first step, and cover the three remaining steps in detail below.
+
 ## Writing the Task
 
 You can see an example of this with the [CPS_GCLOUD_PYTHON_PUBLISHER](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/python_src/clients/cps_publisher_task.py).
 
-The main idea is that you must create binary that starts a gRPC Server that implements LoadtestWorker. It should default to port 6000, but take a command line argument of `--worker_port` to override this, listening only on localhost.
+The main idea is that you must create binary that starts a gRPC Server that implements LoadtestWorker. It should default to port 6000, but take a command line argument of `--worker_port` to override this, listening only on localhost. Your Task should be added to `load-test-framework/<lang>_src/clients`.
 
 On Start, it should use the StartRequest to initialize itself, and on Execute, should publish batchSize messages or make one Pull request for cpsMaxMessagesPerPull messages, and then populate the CheckResponse with the results of the operation.
 
