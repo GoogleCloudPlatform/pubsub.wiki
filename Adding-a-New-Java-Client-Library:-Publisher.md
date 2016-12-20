@@ -44,7 +44,7 @@ than O(10s) of clients.
     this.id = (new Random()).nextInt();
   }
 ```
-Every new client library task must have a main function like this.
+Every new client library task must have a main function like this:
 ```java
   public static void main(String[] args) throws Exception {
     LoadTestRunner.Options options = new LoadTestRunner.Options();
