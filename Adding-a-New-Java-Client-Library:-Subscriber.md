@@ -15,15 +15,16 @@ Each client library should get its own directory under [java/com/google/pubsub/c
 
 Let us then look through an simplified and annotated version of [com.google.pubsub.clients.gcloud.CPSSubscriberTask](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/clients/gcloud/CPSSubscriberTask.java):
 
+The class must extend from Task.
 ```java
 class CPSSubscriberTask extends Task {
 ```
-The class must extend from Task.
+The constructor should take the start request, pass it to Task, setting end to end latency as the metric to report, and use any other information to initialize. Replace "gcloud" with the name of your client library.
 ```java
   private CPSSubscriberTask(StartRequest request) {
     super(request, "gcloud", MetricsHandler.MetricName.END_TO_END_LATENCY);
 ```
-The constructor should take the start request, pass it to Task, setting end to end latency as the metric to report, and use any other information to initialize. Replace "gcloud" with the name of your client library.
+We now initialize the client library and store some state for later use.
 ```java
     this.pubSub = PubSubOptions.builder()
         .projectId(request.getProject())
@@ -33,7 +34,7 @@ The constructor should take the start request, pass it to Task, setting end to e
     this.batchSize = request.getPubsubOptions().getMaxMessagesPerPull();
 }
 ```
-We now initialize the client library and store some state for later use.
+Every new client library task must have a main function like this:
 ```java
   public static void main(String[] args) throws Exception {
     LoadTestRunner.Options options = new LoadTestRunner.Options();
@@ -41,44 +42,44 @@ We now initialize the client library and store some state for later use.
     LoadTestRunner.run(options, CPSSubscriberTask::new);
   }
 ```
-Every new client library task must have a main function like this.
+This is the core of any task. doRun should pull maxMessagesPerPull messages, and report the end to end latency for each message.
 ```java
   @Override
   public ListenableFuture<RunResult> doRun() {
 ```
-This is the core of any task. doRun should pull maxMessagesPerPull messages, and report the end to end latency for each message.
+This will store the results from our Pull.
 ```java
  RunResult result = new RunResult();
 ```
-This will store the results from our Pull.
+Create a list to store ackIds and start the operation. If the operation extends from ListenableFuture, use Futures.addCallback to not stall a thread, but otherwise just operate synchronously.
 ```java
     try {
       List<String> ackIds = new ArrayList<>();
       pubSub.pull(subscription, batchSize).forEachRemaining((response) -> {
 ```
-Create a list to store ackIds and start the operation. If the operation extends from ListenableFuture, use Futures.addCallback to not stall a thread, but otherwise just operate synchronously.
+Store the ack ids.
 ```java
         ackIds.add(response.ackId());
 ```
-Store the ack ids.
+Report the id of the publisher and the sequence number of the message, which were stored as attributes by the publisher, and the end to end latency calculated from now to when the message was sent, which was also saved as an attribute by the publisher.
 ```java
         result.addMessageLatency(
           Integer.parseInt(response.attributes().get("clientId")),
           Integer.parseInt(response.attributes().get("sequenceNumber")),
           System.currentTimeMillis() - Long.parseLong(response.attributes().get("sendTime")));
 ```
-Report the id of the publisher and the sequence number of the message, which were stored as attributes by the publisher, and the end to end latency calculated from now to when the message was sent, which was also saved as an attribute by the publisher.
+Acknowledge any messages you received.
 ```java
       });
       if (!ackIds.isEmpty()) {
         pubSub.ack(subscription, ackIds);
       }
 ```
-Acknowledge any messages you received.
+Return the result. If possible to use ListenableFuture, you can use Futures.transform or Futures.addCallback, but otherwise return an ImmediateFuture.
 ```java
       return Futures.immediateFuture(result);
 ```
-Return the result. If possible to use ListenableFuture, you can use Futures.transform or Futures.addCallback, but otherwise return an ImmediateFuture.
+Any retry-able exceptions should not throw, but should instead signal to the Task they were unsuccessful by returning a failed future.
 ```java
     } catch (PubSubException e) {
       log.error("Error pulling or acknowledging messages.", e);
@@ -86,7 +87,6 @@ Return the result. If possible to use ListenableFuture, you can use Futures.tran
     }
   }
 ```
-Any retry-able exceptions should not throw, but should instead signal to the Task they were unsuccessful by returning a failed future.
 
 ## Adding the Task to the Framework
 
