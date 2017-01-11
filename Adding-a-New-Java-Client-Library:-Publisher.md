@@ -52,7 +52,7 @@ Every new client library task must have a main function like this:
     LoadTestRunner.run(options, CPSPublisherTask::new);
   }
 ```
-This is the core of any task. doRun should publish batchSize messages, and report the latency it took to do so.
+This is the core of any task. doRun should publish batchSize messages, and report the latency it took to do so:
 ```java
   @Override
   public ListenableFuture<RunResult> doRun() {
@@ -90,9 +90,7 @@ Publish the messages.
       }
       pubSub.publish(topic, messages);
 ```
-Return a listenable future. If this client library returned futures,
-we could use Futures.transform to do this, but for a simple library
-like this we can return an immediate future.
+Return a ListenableFuture. If the underlying client library returns a Future, we would return that (or use Futures.transform to adapt the result), but for a synchronous library like this we can return an ImmediateFuture.
 ```java
       return Futures.immediateFuture(RunResult.fromBatchSize(batchSize));
 ```
@@ -107,7 +105,7 @@ Do not throw an exception if it can possibly be recovered from, instead report i
 
 ## Adding the Task to the Framework
 
-The next step is to add your Task to the framework, so that it can be run using command line flags like the other tasks. There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count`.
+The next step is to add your Task to the framework, so that it can be run using command line flags like the other tasks. There are a couple places you will now need to update in the load test framework. First you should add new command line flags to the [Driver](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/Driver.java). The flag should be named `--cps_<client_library_name>_java_publisher_count` or `--kafka...` for a Kafka based Task.
 
 In the `run` method of Driver, you will need to add a clause near the others to add your type to the Map, something like below except with `Gcloud` replaced with the name of your client library:
 ```java
@@ -117,9 +115,9 @@ if (cpsGcloudJavaPublisherCount > 0) {
 }
 ```
 
-You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add cases for it in `isPublisher` and `isCpsPublisher` appropriately.  You will also need to add a case to `getSubscriberType` that returns the subscriber you would like to receive messages that your task publishes.
+You will now need to add it to the enum in [Client](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/controllers/Client.java). This enum is called `ClientType`. You will also need to add cases for it in `isPublisher` and `isCpsPublisher` appropriately.  You will also need to add a case to `getSubscriberType` that returns the type of the subscriber that will receive messages published by your task.
 
-Last you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsPublisherCount` or `kafkaPublisherCount` accordingly.
+Last, you will need to add it to the spreadsheet output in [SheetsService](https://github.com/GoogleCloudPlatform/pubsub/blob/master/load-test-framework/src/main/java/com/google/pubsub/flic/output/SheetsService.java) and increment `cpsPublisherCount` or `kafkaPublisherCount` accordingly.
 
 ## Adding a Startup Script
 
